@@ -71,11 +71,20 @@ export function BotContextMenu({
   const { t, i18n } = useLingui();
   const userId = useQueryUserId();
 
-  // A teammate's bot: its sidebar place, profile and lifecycle stay its owner's.
+  // A teammate's bot: the person files it in their own sidebar; its profile and lifecycle stay the
+  // owner's.
   if (bot.share && bot.id) {
     const botId = bot.id;
     return (
       <ContextMenuContent aria-label={t`Actions for ${bot.name}`} className="w-[264px]">
+        <PlacementItems
+          bot={bot}
+          sections={sections}
+          onTogglePinned={onTogglePinned}
+          onMoveToSection={onMoveToSection}
+          onCreateSection={onCreateSection}
+          onRenameSection={onRenameSection}
+        />
         <ContextMenuItem onClick={onToggleUnread}>
           {bot.unread ? <BellDot /> : <Bell />}
           {bot.unread ? t`Mark as Read` : t`Mark as Unread`}
@@ -113,41 +122,14 @@ export function BotContextMenu({
       aria-label={t`Actions for ${bot.name}`}
       className="max-h-[min(420px,calc(100vh-16px))] w-[264px] overflow-y-auto"
     >
-      <ContextMenuItem onClick={onTogglePinned}>
-        <Pin />
-        {bot.pinned ? t`Unpin` : t`Pin`}
-      </ContextMenuItem>
-      <ContextMenuSub>
-        <ContextMenuSubTrigger>
-          <Folder />
-          {t`Move to`}
-        </ContextMenuSubTrigger>
-        <ContextMenuSubContent className="max-h-[min(420px,calc(100vh-16px))] min-w-[180px] overflow-y-auto">
-          {sections.map((section) => (
-            <ContextMenuItem key={section.id} onClick={() => onMoveToSection(section.id)}>
-              <Folder />
-              <span dir="auto">{section.name}</span>
-              {bot.sectionId === section.id ? <Check className="ms-auto" /> : null}
-            </ContextMenuItem>
-          ))}
-          <ContextMenuItem onClick={() => onMoveToSection(null)}>
-            <Folder />
-            {t`Unassigned`}
-            {bot.sectionId === null ? <Check className="ms-auto" /> : null}
-          </ContextMenuItem>
-          <ContextMenuSeparator />
-          <ContextMenuItem onClick={onCreateSection}>
-            <FolderPlus />
-            {t`New section`}
-          </ContextMenuItem>
-          {bot.sectionId && onRenameSection ? (
-            <ContextMenuItem onClick={() => onRenameSection(bot.sectionId!)}>
-              <Pencil />
-              {t`Rename section`}
-            </ContextMenuItem>
-          ) : null}
-        </ContextMenuSubContent>
-      </ContextMenuSub>
+      <PlacementItems
+        bot={bot}
+        sections={sections}
+        onTogglePinned={onTogglePinned}
+        onMoveToSection={onMoveToSection}
+        onCreateSection={onCreateSection}
+        onRenameSection={onRenameSection}
+      />
       <ContextMenuItem onClick={onToggleUnread}>
         {bot.unread ? <BellDot /> : <Bell />}
         {bot.unread ? t`Mark as Read` : t`Mark as Unread`}
@@ -207,5 +189,63 @@ export function BotContextMenu({
         {t`Delete`}
       </ContextMenuItem>
     </ContextMenuContent>
+  );
+}
+
+/** Pin and Move to: where the chat sits in this person's sidebar. */
+function PlacementItems({
+  bot,
+  sections,
+  onTogglePinned,
+  onMoveToSection,
+  onCreateSection,
+  onRenameSection,
+}: {
+  bot: ChatMenuTarget;
+  sections: BotSection[];
+  onTogglePinned: () => void;
+  onMoveToSection: (sectionId: string | null) => void;
+  onCreateSection: () => void;
+  onRenameSection?: (sectionId: string) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <>
+      <ContextMenuItem onClick={onTogglePinned}>
+        <Pin />
+        {bot.pinned ? t`Unpin` : t`Pin`}
+      </ContextMenuItem>
+      <ContextMenuSub>
+        <ContextMenuSubTrigger>
+          <Folder />
+          {t`Move to`}
+        </ContextMenuSubTrigger>
+        <ContextMenuSubContent className="max-h-[min(420px,calc(100vh-16px))] min-w-[180px] overflow-y-auto">
+          {sections.map((section) => (
+            <ContextMenuItem key={section.id} onClick={() => onMoveToSection(section.id)}>
+              <Folder />
+              <span dir="auto">{section.name}</span>
+              {bot.sectionId === section.id ? <Check className="ms-auto" /> : null}
+            </ContextMenuItem>
+          ))}
+          <ContextMenuItem onClick={() => onMoveToSection(null)}>
+            <Folder />
+            {t`Unassigned`}
+            {bot.sectionId === null ? <Check className="ms-auto" /> : null}
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem onClick={onCreateSection}>
+            <FolderPlus />
+            {t`New section`}
+          </ContextMenuItem>
+          {bot.sectionId && onRenameSection ? (
+            <ContextMenuItem onClick={() => onRenameSection(bot.sectionId!)}>
+              <Pencil />
+              {t`Rename section`}
+            </ContextMenuItem>
+          ) : null}
+        </ContextMenuSubContent>
+      </ContextMenuSub>
+    </>
   );
 }

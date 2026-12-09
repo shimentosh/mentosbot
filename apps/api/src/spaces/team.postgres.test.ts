@@ -695,6 +695,19 @@ describePostgres("team membership (PostgreSQL)", () => {
     // The owner's sections are theirs: the team's Space shows Ada none of them.
     const inTeam = await client({ ...ada, spaceId: owner.spaceId }).spaces.list();
     expect(inTeam.current.botSections).toEqual([]);
+
+    // Ada files and pins it in her own sidebar; the owner's bot stays where it was.
+    const section = await client(ada).botSections.create({ botId: bot.id, name: "Work" });
+    await client(ada).bots.update({ botId: bot.id, pinned: true });
+    await expect(client(ada).bots.list()).resolves.toEqual([
+      expect.objectContaining({ id: bot.id, sectionId: section.id, pinned: true }),
+    ]);
+    await expect(
+      system.bot.findUniqueOrThrow({
+        where: { id: bot.id },
+        select: { sectionId: true, pinned: true },
+      }),
+    ).resolves.toEqual({ sectionId: null, pinned: false });
   });
 
   it("lets the team's owner read a teammate's bot, its files and screen, but not use it", async () => {

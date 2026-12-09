@@ -130,14 +130,14 @@ export async function sharedBotActor(
 /**
  * Bots teammates share with this person, as their owners see them, so the chat, picker and
  * settings work alike. They follow the person into whichever Space they have open, so being given
- * a bot never means opening the team's workspace; sections and pins are the owner's and don't carry
- * over.
+ * a bot never means opening the team's workspace. Its section, pin and place in the list are the
+ * person's own, kept on their access row, so filing it never moves it in the owner's sidebar.
  */
 export async function listBotsSharedWith(
   prisma: PrismaClient,
   repos: Pick<ReturnType<typeof createRepos>, "listBots">,
   actor: Actor,
-): Promise<Bot[]> {
+): Promise<SharedBot[]> {
   const shared = await runAsSystem("list bots teammates share", () =>
     listSharedBots(prisma, { userId: actor.userId }),
   );
@@ -147,7 +147,7 @@ export async function listBotsSharedWith(
     const key = `${entry.owner.userId}:${entry.spaceId}`;
     byOwnerSpace.set(key, [...(byOwnerSpace.get(key) ?? []), entry]);
   }
-  const bots: Bot[] = [];
+  const bots: SharedBot[] = [];
   for (const entries of byOwnerSpace.values()) {
     const first = entries[0]!;
     const owner = {
@@ -190,15 +190,42 @@ export async function listBotsSharedWith(
           : {}),
         // Listed in the Space the person has open, so opening it stays there.
         spaceId: actor.spaceId,
-        pinned: false,
-        sectionId: null,
+        pinned: entry.pinned,
+        sectionId: entry.sectionId,
         share: {
           level: entry.level,
           ownerUserId: entry.owner.userId,
           ownerName: entry.owner.name.trim() || entry.owner.email,
         },
+        listPosition: entry.position,
       });
     }
   }
   return bots;
+}
+
+/** A shared bot, with where the person last put it in their list (null: after their own). */
+type SharedBot = Bot & { listPosition: number | null };
+
+/**
+ * The person's own bots with those shared with them in the order they last saved: each shared bot
+ * goes back to the place it had in the whole list, and one never moved follows their own.
+ */
+export async function listBotsWithShared(
+  prisma: PrismaClient,
+  repos: Pick<ReturnType<typeof createRepos>, "listBots">,
+  actor: Actor,
+): Promise<Bot[]> {
+  const [own, shared] = await Promise.all([
+    repos.listBots(actor),
+    listBotsSharedWith(prisma, repos, actor),
+  ]);
+  const list: Bot[] = [...own];
+  const placed = shared
+    .filter((bot) => bot.listPosition !== null)
+    .sort((a, b) => (a.listPosition ?? 0) - (b.listPosition ?? 0));
+  for (const { listPosition, ...bot } of placed)
+    list.splice(Math.min(listPosition ?? list.length, list.length), 0, bot);
+  for (const { listPosition, ...bot } of shared) if (listPosition === null) list.push(bot);
+  return list;
 }

@@ -324,6 +324,9 @@ export async function listSharedBots(prisma: PrismaClient, input: { userId: stri
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     select: {
       level: true,
+      sectionId: true,
+      pinned: true,
+      position: true,
       bot: {
         select: {
           id: true,
@@ -354,6 +357,9 @@ export async function listSharedBots(prisma: PrismaClient, input: { userId: stri
         spaceId: row.bot.spaceId,
         owner: { userId: owner.id, name: owner.name, email: owner.email },
         level: accessLevel(row.level),
+        sectionId: row.sectionId,
+        pinned: row.pinned,
+        position: row.position,
       },
     ];
   });
@@ -429,4 +435,30 @@ export async function memberThreadViews(
     });
   }
   return views;
+}
+
+/**
+ * Files a bot shared with this person in their own sidebar: a section of theirs, pinned or not.
+ * Only their access row changes, never the bot, so the owner's sidebar stays as it was. False when
+ * nothing is shared with them.
+ */
+export async function placeSharedBot(
+  prisma: Db,
+  input: { userId: string; botId: string; sectionId?: string | null; pinned?: boolean },
+): Promise<boolean> {
+  if (input.sectionId) {
+    const section = await prisma.botSection.findFirst({
+      where: { id: input.sectionId, userId: input.userId },
+      select: { id: true },
+    });
+    if (!section) throw new IsolationError();
+  }
+  const { count } = await prisma.botAccess.updateMany({
+    where: { botId: input.botId, userId: input.userId },
+    data: {
+      ...(input.sectionId !== undefined ? { sectionId: input.sectionId } : {}),
+      ...(input.pinned !== undefined ? { pinned: input.pinned } : {}),
+    },
+  });
+  return count > 0;
 }

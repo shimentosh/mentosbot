@@ -329,6 +329,7 @@ export function createRepos(
               where: {
                 id: input.botId,
                 spaceId: actor.spaceId,
+                userId: actor.userId,
                 archivedAt: null,
               },
               select: { id: true },
@@ -341,7 +342,15 @@ export function createRepos(
               },
               select: { id: true },
             });
-        if (!target) throw new IsolationError();
+        // A bot shared with the person is filed in their own access row, not on the bot.
+        const shared =
+          !target && input.botId
+            ? await tx.botAccess.findUnique({
+                where: { botId_userId: { botId: input.botId, userId: actor.userId } },
+                select: { id: true },
+              })
+            : null;
+        if (!target && !shared) throw new IsolationError();
 
         // Sections are the person's own: a name they already used is the same section.
         await lockSpaceForContentCreation(tx, actor);
@@ -364,11 +373,13 @@ export function createRepos(
                 )._max.position ?? -1) + 1,
             },
           }));
-        if (input.botId) {
-          await tx.bot.update({ where: { id: target.id }, data: { sectionId: section.id } });
+        if (shared) {
+          await tx.botAccess.update({ where: { id: shared.id }, data: { sectionId: section.id } });
+        } else if (input.botId) {
+          await tx.bot.update({ where: { id: target!.id }, data: { sectionId: section.id } });
         } else {
           await tx.chatGroup.update({
-            where: { id: target.id },
+            where: { id: target!.id },
             data: { sectionId: section.id },
           });
         }
@@ -709,6 +720,10 @@ export function createRepos(
       return { ...mapBot(bot), ...botHistory(bot) };
     },
 
+    /**
+     * Saves the order of the person's list: their bots in this Space and the bots shared with
+     * them, which keep their place in the person's access row rather than on the bot.
+     */
     async reorderBots(actor: Actor, botIds: string[]): Promise<void> {
       await prisma.$transaction(async (tx) => {
         const bots = await tx.bot.findMany({
@@ -719,12 +734,31 @@ export function createRepos(
           select: { id: true },
         });
         const existing = new Set(bots.map((bot) => bot.id));
-        if (existing.size !== botIds.length || botIds.some((id) => !existing.has(id))) {
+        const others = botIds.filter((id) => !existing.has(id));
+        const shared = others.length
+          ? await tx.botAccess.findMany({
+              where: { userId: actor.userId, botId: { in: others } },
+              select: { botId: true },
+            })
+          : [];
+        const sharedIds = new Set(shared.map((row) => row.botId));
+        const own = botIds.filter((id) => existing.has(id));
+        if (
+          existing.size !== own.length ||
+          botIds.some((id) => !existing.has(id) && !sharedIds.has(id))
+        ) {
           throw new IsolationError();
         }
         // ponytail: rosters are small; switch to one SQL CASE update only if this becomes hot.
         await Promise.all(
-          botIds.map((id, position) => tx.bot.update({ where: { id }, data: { position } })),
+          botIds.map((id, position) =>
+            existing.has(id)
+              ? tx.bot.update({ where: { id }, data: { position } })
+              : tx.botAccess.update({
+                  where: { botId_userId: { botId: id, userId: actor.userId } },
+                  data: { position },
+                }),
+          ),
         );
       });
     },

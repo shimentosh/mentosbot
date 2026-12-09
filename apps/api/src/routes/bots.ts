@@ -54,8 +54,10 @@ import {
   commitBotUpdate,
   IsolationError,
   isRecordNotFound,
+  placeSharedBot,
   recordSecurityEvent,
   restoreBotUnderComputerQuota,
+  runAsSystem,
   settingsTarget,
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@rakazo/db";
@@ -72,7 +74,7 @@ import { deleteAgentSecret, listAgentSecrets, putAgentSecret } from "../bots/age
 import { loadBotForRemoval } from "../bots/bot-removal.js";
 import { createBotFromTemplate, listBotTemplates } from "../bots/bot-templates.js";
 import { botIntroPrompt } from "../bots/hidden-turns.prompt.js";
-import { listBotsSharedWith } from "../bots/shared-bot-access.js";
+import { listBotsSharedWith, listBotsWithShared } from "../bots/shared-bot-access.js";
 import {
   botEmailAddress,
   botEmailAddresses,
@@ -337,10 +339,9 @@ export function botsRoutes(ctx: RouterContext) {
     ctx;
   return {
     bots: {
-      list: authed.bots.list.handler(async ({ context }) => [
-        ...(await repos.listBots(context.actor)),
-        ...(await listBotsSharedWith(deps.prisma, repos, context.actor)),
-      ]),
+      list: authed.bots.list.handler(({ context }) =>
+        listBotsWithShared(deps.prisma, repos, context.actor),
+      ),
       listArchived: authed.bots.listArchived.handler(async ({ context }) =>
         repos.listBots(context.actor, { archived: true }),
       ),
@@ -351,7 +352,10 @@ export function botsRoutes(ctx: RouterContext) {
             (bot) => bot.id === input.botId,
           );
           // Otherwise the team's owner is reading it, as its own owner sees it.
-          if (shared) return shared;
+          if (shared) {
+            const { listPosition: _place, ...bot } = shared;
+            return bot;
+          }
         }
         const found = await repos.getBotView(context.actor, input.botId);
         return { ...found, meetingsEnabled: await deps.meetings?.visible(context.actor, found.id) };
@@ -430,6 +434,28 @@ export function botsRoutes(ctx: RouterContext) {
         return { ok: true as const };
       }),
       update: authed.bots.update.handler(async ({ context, input }) => {
+        // Filing a bot shared with the caller changes only their own sidebar, never the owner's.
+        const caller = context.sharedBy ?? context.actor;
+        const { botId: _bot, sectionId, pinned, ...changes } = input;
+        if (
+          (sectionId !== undefined || pinned !== undefined) &&
+          Object.values(changes).every((value) => value === undefined) &&
+          (await runAsSystem("file a shared bot in its teammate's sidebar", () =>
+            placeSharedBot(deps.prisma, {
+              userId: caller.userId,
+              botId: input.botId,
+              sectionId,
+              pinned,
+            }),
+          ))
+        ) {
+          const placed = (await listBotsSharedWith(deps.prisma, repos, caller)).find(
+            (bot) => bot.id === input.botId,
+          );
+          if (!placed) throw new IsolationError();
+          const { listPosition: _place, ...bot } = placed;
+          return bot;
+        }
         const existing = await repos.getBot(context.actor, input.botId);
         if (input.sectionId) {
           const section = await deps.prisma.botSection.findFirst({

@@ -30,7 +30,7 @@ import {
 } from "@rakazo/db";
 import { hasChatHistory } from "../account/first-bot.js";
 import { otherSpaceOfBot, otherSpaceOfGroup } from "../bots/bot-space.js";
-import { listBotsSharedWith, sharedBotActor } from "../bots/shared-bot-access.js";
+import { listBotsWithShared, sharedBotActor } from "../bots/shared-bot-access.js";
 import { invitationRecipientKey, sendInvitationEmail } from "../email/invitation-email.js";
 import type { RouterDeps } from "../router.js";
 import { listRoutinesDto } from "../routines/routines.js";
@@ -416,9 +416,7 @@ async function memberSpaceNavigation(
     guestSpaces,
   ] = await Promise.all([
     // A teammate's bots shared with this person sit beside their own.
-    Promise.all([repos.listBots(actor), listBotsSharedWith(deps.prisma, repos, actor)]).then(
-      ([own, shared]) => [...own, ...shared],
-    ),
+    listBotsWithShared(deps.prisma, repos, actor),
     groupRepos.listGroups(actor),
     repos.listSpaceBotsForSpaces(inactiveSpaceIds, actor.userId),
     groupRepos.listSpaceGroupsForSpaces(inactiveSpaceIds, actor.userId),

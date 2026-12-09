@@ -554,19 +554,35 @@ describe("createRepos.listSpaceBotsForSpaces", () => {
 });
 
 describe("createRepos.reorderBots", () => {
-  function reorderRepos(ids: string[]) {
+  function reorderRepos(ids: string[], sharedIds: string[] = []) {
     const update = vi.fn().mockResolvedValue({});
+    const accessUpdate = vi.fn().mockResolvedValue({});
     const tx = {
       bot: {
         findMany: vi.fn().mockResolvedValue(ids.map((id) => ({ id }))),
         update,
       },
+      botAccess: {
+        findMany: vi.fn().mockResolvedValue(sharedIds.map((botId) => ({ botId }))),
+        update: accessUpdate,
+      },
     };
     const prisma = {
       $transaction: vi.fn((run: (client: typeof tx) => Promise<void>) => run(tx)),
     };
-    return { repos: createRepos(prisma as unknown as PrismaClient), update };
+    return { repos: createRepos(prisma as unknown as PrismaClient), update, accessUpdate };
   }
+
+  it("keeps a shared bot's place on the person's access row, never on the bot", async () => {
+    const { repos, update, accessUpdate } = reorderRepos(["bot-1"], ["shared-1"]);
+    await repos.reorderBots(actor, ["shared-1", "bot-1"]);
+    expect(accessUpdate).toHaveBeenCalledWith({
+      where: { botId_userId: { botId: "shared-1", userId: actor.userId } },
+      data: { position: 0 },
+    });
+    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledWith({ where: { id: "bot-1" }, data: { position: 1 } });
+  });
 
   it("writes each owned bot's requested position", async () => {
     const { repos, update } = reorderRepos(["bot-1", "bot-2"]);

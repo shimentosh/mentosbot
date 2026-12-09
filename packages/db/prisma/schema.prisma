@@ -1192,6 +1192,7 @@ model BotSection {
   updatedAt DateTime    @updatedAt
   bots      Bot[]
   groups    ChatGroup[]
+  access    BotAccess[]
 
   @@unique([spaceId, userId, name])
   @@index([spaceId, userId, position, createdAt])
@@ -2436,17 +2437,24 @@ model UsageRecord {
 /// A teammate a bot is shared with. The bot still runs as its owner, with the owner's apps,
 /// memory and credentials; "chat" lets the teammate use it, "manage" also lets them change it.
 model BotAccess {
-  id              String   @id @default(cuid())
+  id              String      @id @default(cuid())
   botId           String
-  bot             Bot      @relation(fields: [botId], references: [id], onDelete: Cascade)
+  bot             Bot         @relation(fields: [botId], references: [id], onDelete: Cascade)
   userId          String
-  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   level           String
   grantedByUserId String
-  createdAt       DateTime @default(now())
+  createdAt       DateTime    @default(now())
+  /// Where the person keeps the bot in their own sidebar; the owner's placement is untouched.
+  sectionId       String?
+  section         BotSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  pinned          Boolean     @default(false)
+  /// Null until they reorder their list: the bot then sits after their own.
+  position        Int?
 
   @@unique([botId, userId])
   @@index([userId])
+  @@index([sectionId])
   @@map("bot_access")
 }
 
