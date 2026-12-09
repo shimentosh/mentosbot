@@ -4,6 +4,7 @@ import type { OrganizationList } from "@rakazo/contracts";
 import { organizationLandingSpaceId, organizationOfSpace } from "@rakazo/core";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
+import { useEffect } from "react";
 import { selectedSpaceId } from "../api/api";
 import {
   adoptDeletedSpaceFallback,
@@ -167,6 +168,21 @@ async function switchNow(
   if (!(await enterSpace(landing, leaving))) return false;
   returnHome();
   return true;
+}
+
+/**
+ * Moves out of a team's Space the user is in only to use bots shared with them, into their active
+ * organization, where those bots are listed.
+ */
+export function useLeaveHiddenSpace(list: OrganizationList | undefined): void {
+  const spaceId = selectedSpaceId();
+  const home =
+    list && spaceId && list.hiddenSpaceIds?.includes(spaceId)
+      ? list.organizations.find((organization) => organization.id === list.activeOrganizationId)
+      : undefined;
+  useEffect(() => {
+    if (home && list) void switchOrganization(home, list.organizations);
+  }, [home, list]);
 }
 
 /**

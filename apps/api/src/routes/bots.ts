@@ -436,6 +436,7 @@ export function botsRoutes(ctx: RouterContext) {
             where: {
               id: input.sectionId,
               spaceId: context.actor.spaceId,
+              userId: context.actor.userId,
             },
             select: { id: true },
           });
@@ -710,6 +711,7 @@ export function botsRoutes(ctx: RouterContext) {
             where: {
               id: input.sectionId,
               spaceId: context.actor.spaceId,
+              userId: context.actor.userId,
             },
             select: { id: true },
           });

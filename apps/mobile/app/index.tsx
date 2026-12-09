@@ -111,6 +111,7 @@ import {
   organizationSwitchActions,
   organizationSwitchEpoch,
   subscribeOrganizationSwitch,
+  useLeaveHiddenSpace,
   useOrganizations,
 } from "../lib/spaces/organizations";
 import { confirmUnsentSendLoss } from "../lib/thread/send/unsent-send-warning";
@@ -664,6 +665,7 @@ function Home({ embedded, onSelectSpace, onShareSelect }: InboxPaneProps & { emb
   );
 
   const organizations = useOrganizations(hasSession && !onShareSelect).data;
+  useLeaveHiddenSpace(organizations);
   const hasOrganizationMenu = organizationSwitchActions(organizations).length > 0;
   const headerTitle = useMemo(
     () => (hasOrganizationMenu ? () => <OrganizationTitleMenu list={organizations} /> : undefined),

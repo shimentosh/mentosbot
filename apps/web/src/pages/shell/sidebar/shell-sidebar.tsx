@@ -17,7 +17,11 @@ import { useDragEdgeScroll } from "../../../lib/drag-edge-scroll";
 import type { BotsSidebarDensity } from "../../../lib/preferences/bots-sidebar-density-pref";
 import { useQueryUserId } from "../../../lib/query/query";
 import { switchAccount, useSignedInAccounts } from "../../../lib/signed-in-accounts";
-import { switchOrganization, useOrganizations } from "../../../lib/spaces/organizations";
+import {
+  switchOrganization,
+  useLeaveHiddenSpace,
+  useOrganizations,
+} from "../../../lib/spaces/organizations";
 import { SpaceSearchResults } from "../../space/SpaceSearch";
 import { useAppRail } from "../app-rail";
 import type { ChatMenuState } from "../chat/chat-context-menu";
@@ -300,6 +304,7 @@ function ShellSidebarFooter({
   const { t, i18n } = useLingui();
   const userId = useQueryUserId();
   const { organizations, activeOrganizationId } = useOrganizations();
+  useLeaveHiddenSpace(openSpaceChat);
   const signedIn = useSignedInAccounts();
   const { status: billing, showPlans } = useBilling();
   const freeUntil =

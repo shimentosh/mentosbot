@@ -18,9 +18,14 @@ export function inboxRoutes(ctx: RouterContext) {
     inbox: {
       list: authed.inbox.list.handler(({ context }) =>
         runAsSystem("list a person's bell across their organization's Spaces", async () => {
+          const here = await deps.prisma.space.findUniqueOrThrow({
+            where: { id: context.actor.spaceId },
+            select: { organizationId: true, name: true },
+          });
           const inbox = await listInbox(deps.prisma, {
             userId: context.actor.userId,
-            organizationId: await organizationOf(context.actor.spaceId),
+            organizationId: here.organizationId,
+            here: { spaceId: context.actor.spaceId, name: here.name },
           });
           const dto = (entry: (typeof inbox.recent)[number]): InboxEntry => ({
             ...entry,

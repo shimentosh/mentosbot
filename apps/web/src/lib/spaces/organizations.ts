@@ -1,6 +1,7 @@
 import type { OrganizationList } from "@rakazo/contracts";
 import { organizationLandingSpaceId, organizationOfSpace } from "@rakazo/core";
 import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { queryClient, spaceQueries, useQueryUserId } from "../query/query";
 import { ORGANIZATION_SPACES_STORAGE_KEY, rpc, selectedSpaceId, selectSpace } from "../query/rpc";
 
@@ -117,6 +118,26 @@ export function switchOrganization(
     openSpaceChat ? "/app" : "/",
     openSpaceChat,
   );
+}
+
+/**
+ * Moves out of a team's Space the user is in only to use bots shared with them, into their active
+ * organization, where those bots are listed.
+ */
+export function useLeaveHiddenSpace(openSpaceChat: OpenSpaceChat) {
+  const userId = useQueryUserId();
+  const { data } = useQuery(
+    { ...organizationsQuery(userId), enabled: Boolean(userId) },
+    queryClient,
+  );
+  const spaceId = selectedSpaceId();
+  const home =
+    spaceId && data?.hiddenSpaceIds?.includes(spaceId)
+      ? data.organizations.find((organization) => organization.id === data.activeOrganizationId)
+      : undefined;
+  useEffect(() => {
+    if (home) void switchOrganization(userId, home, openSpaceChat);
+  }, [home, userId, openSpaceChat]);
 }
 
 /** An organization's members and, for its owner and admins, pending invitations. */

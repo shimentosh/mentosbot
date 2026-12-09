@@ -68,19 +68,36 @@ export async function recordInboxNotification(
 const BOT_SELECT = { id: true, name: true, color: true, avatarSet: true } as const;
 
 /**
+ * A person's notifications in one organization, plus those from their own chats with bots shared
+ * with them, which follow them into whichever organization they have open.
+ */
+function noticeScope(input: { userId: string; organizationId: string }) {
+  const member = { deletingAt: null, memberships: { some: { userId: input.userId } } };
+  return {
+    OR: [
+      { space: { ...member, organizationId: input.organizationId } },
+      { space: member, thread: { userId: input.userId, memberBotId: { not: null } } },
+    ],
+  };
+}
+
+/**
  * The bell for one person in one organization. What still needs them comes from their runs that
  * wait on them, so it clears the moment a card is answered, on any device; the notification
  * that run sent only says what it waits for. Finished and failed work is listed for two weeks.
+ * A chat with a bot shared with them opens in `here`, the Space they have open, as their sidebar
+ * lists it.
  */
 export async function listInbox(
   prisma: PrismaClient,
-  input: { userId: string; organizationId: string },
+  input: { userId: string; organizationId: string; here: { spaceId: string; name: string } },
 ): Promise<{ needsYou: InboxEntry[]; recent: InboxEntry[]; unread: number }> {
   const space = {
     organizationId: input.organizationId,
     deletingAt: null,
     memberships: { some: { userId: input.userId } },
   };
+  const notices = noticeScope(input);
   const since = new Date(Date.now() - INBOX_RECENT_DAYS * DAY_MS);
   const [waiting, recent, unread] = await Promise.all([
     prisma.run.findMany({
@@ -108,12 +125,16 @@ export async function listInbox(
         userId: input.userId,
         kind: { in: ["completion", "failure"] },
         createdAt: { gte: since },
-        space,
+        ...notices,
         bot: { archivedAt: null },
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: RECENT_LIMIT,
-      include: { space: { select: { name: true } }, bot: { select: BOT_SELECT } },
+      include: {
+        space: { select: { name: true } },
+        bot: { select: BOT_SELECT },
+        thread: { select: { memberBotId: true } },
+      },
     }),
     prisma.inboxNotification.count({
       where: {
@@ -121,7 +142,7 @@ export async function listInbox(
         kind: { in: ["completion", "failure"] },
         createdAt: { gte: since },
         readAt: null,
-        space,
+        ...notices,
         bot: { archivedAt: null },
       },
     }),
@@ -155,8 +176,8 @@ export async function listInbox(
     recent: recent.map((row) => ({
       id: row.id,
       kind: row.kind as InboxNoticeKind,
-      spaceId: row.spaceId,
-      spaceName: row.space.name,
+      spaceId: row.thread.memberBotId ? input.here.spaceId : row.spaceId,
+      spaceName: row.thread.memberBotId ? input.here.name : row.space.name,
       bot: row.bot,
       threadId: row.threadId,
       groupId: row.groupId,
@@ -266,11 +287,7 @@ export async function markInboxRead(
   input: { userId: string; organizationId: string },
 ): Promise<void> {
   await prisma.inboxNotification.updateMany({
-    where: {
-      userId: input.userId,
-      readAt: null,
-      space: { organizationId: input.organizationId },
-    },
+    where: { userId: input.userId, readAt: null, ...noticeScope(input) },
     data: { readAt: new Date() },
   });
 }

@@ -141,12 +141,10 @@ describePostgres("team membership (PostgreSQL)", () => {
       { userId: owner.userId, role: "owner" },
       { userId: ada.userId, role: "member" },
     ]);
+    // Joined only to use bots, so the team stays out of their organization switcher.
     const organizations = await client(ada).organizations.list();
-    expect(organizations.organizations.find((org) => org.id === owner.spaceId)).toMatchObject({
-      role: "member",
-      canManage: false,
-      memberCount: 2,
-    });
+    expect(organizations.organizations.map((org) => org.id)).toEqual([ada.spaceId]);
+    expect(organizations.hiddenSpaceIds).toEqual([owner.spaceId]);
     await expect(
       system.auditEvent.count({
         where: { organizationId: owner.spaceId, action: { startsWith: "team.member." } },
@@ -662,6 +660,41 @@ describePostgres("team membership (PostgreSQL)", () => {
       threadId: graceThread,
       messages: [],
     });
+  });
+
+  it("lists a shared bot in the person's own workspace and runs it in the team's", async () => {
+    const owner = await signup();
+    const ada = await signup();
+    await client(ada).team.accept({ invitationId: await invite(owner, ada.email) });
+    const bot = await runAsTenant(owner, () =>
+      createRepos(prisma).createBot(owner, {
+        name: "Shared helper",
+        description: "",
+        instructions: "",
+        notifyOnFinish: false,
+      }),
+    );
+    await system.botSection.create({
+      data: { spaceId: owner.spaceId, userId: owner.userId, name: "Owner's own" },
+    });
+    await client(owner).team.shareBot({ botId: bot.id, userId: ada.userId, level: "chat" });
+
+    const home = await client(ada).spaces.list();
+    expect(home.current.id).toBe(ada.spaceId);
+    expect(home.current.bots).toEqual([
+      expect.objectContaining({ id: bot.id, spaceId: ada.spaceId, share: expect.anything() }),
+    ]);
+    const chat = await client(ada).threads.messages({ botId: bot.id });
+    await expect(
+      system.thread.findUniqueOrThrow({
+        where: { id: chat.threadId },
+        select: { spaceId: true, userId: true, memberBotId: true },
+      }),
+    ).resolves.toEqual({ spaceId: owner.spaceId, userId: ada.userId, memberBotId: bot.id });
+
+    // The owner's sections are theirs: the team's Space shows Ada none of them.
+    const inTeam = await client({ ...ada, spaceId: owner.spaceId }).spaces.list();
+    expect(inTeam.current.botSections).toEqual([]);
   });
 
   it("lets the team's owner read a teammate's bot, its files and screen, but not use it", async () => {

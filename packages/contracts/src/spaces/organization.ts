@@ -43,6 +43,11 @@ export type OrganizationInvitationPreview = z.infer<typeof OrganizationInvitatio
 /** Every organization the signed-in user belongs to, and which one the current Space belongs to. */
 export const OrganizationListSchema = z.object({
   activeOrganizationId: Id,
+  /**
+   * Spaces of teams the user is in only to use bots shared with them. Those bots are listed in
+   * their own workspace, so an app that has one of these open moves to its active organization.
+   */
+  hiddenSpaceIds: z.array(Id).optional(),
   organizations: z.array(
     z.object({
       id: Id,

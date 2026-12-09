@@ -46,6 +46,7 @@ export const SHARED_BOT_PROCEDURES: Readonly<Record<string, BotNeed>> = {
   "computer.downloadFile": "view",
   "artifacts.get": "view",
   "artifacts.list": "view",
+  "artifacts.create": "chat",
   "bots.update": "manage",
   "computer.stop": "manage",
   "computer.reset": "manage",
@@ -79,12 +80,7 @@ export async function sharedBotActor(
   // Failing closed: without an answer the request stays the caller's own, and the caller's own
   // checks refuse a bot that isn't theirs.
   const owner = await runAsSystem("check a bot shared with a teammate", async () => {
-    const shared = await sharedBotOwner(prisma, {
-      userId: actor.userId,
-      spaceId: actor.spaceId,
-      botId,
-      need,
-    });
+    const shared = await sharedBotOwner(prisma, { userId: actor.userId, botId, need });
     if (shared || need !== "view") return shared;
     const bot = await prisma.bot.findUnique({ where: { id: botId }, select: { userId: true } });
     if (!bot || bot.userId === actor.userId) return null;
@@ -109,7 +105,12 @@ export async function sharedBotActor(
         target: { type: "bot", id: overseen.id, label: overseen.name },
         metadata: { botOwner: overseen.ownerUserId },
       });
-    return { ownerUserId: overseen.ownerUserId, ownerEmail: user.email, level: "view" as const };
+    return {
+      ownerUserId: overseen.ownerUserId,
+      ownerEmail: user.email,
+      spaceId: actor.spaceId,
+      level: "view" as const,
+    };
   }).catch((error: unknown) => {
     getLogger().warn("shared bot lookup failed", { error });
     return null;
@@ -117,7 +118,8 @@ export async function sharedBotActor(
   if (!owner) return undefined;
   return {
     userId: owner.ownerUserId,
-    spaceId: actor.spaceId,
+    // A shared bot runs in its own Space, which the teammate need not have open.
+    spaceId: owner.spaceId,
     email: owner.ownerEmail,
     isDeploymentOwner: false,
     // Someone the bot is shared with talks to it in their own chat; the team's owner only reads.
@@ -126,8 +128,10 @@ export async function sharedBotActor(
 }
 
 /**
- * Bots teammates share with this person in the Space, as their owners see them, so the chat,
- * picker and settings work alike; sections and pins are the owner's and don't carry over.
+ * Bots teammates share with this person, as their owners see them, so the chat, picker and
+ * settings work alike. They follow the person into whichever Space they have open, so being given
+ * a bot never means opening the team's workspace; sections and pins are the owner's and don't carry
+ * over.
  */
 export async function listBotsSharedWith(
   prisma: PrismaClient,
@@ -135,21 +139,30 @@ export async function listBotsSharedWith(
   actor: Actor,
 ): Promise<Bot[]> {
   const shared = await runAsSystem("list bots teammates share", () =>
-    listSharedBots(prisma, { userId: actor.userId, spaceId: actor.spaceId }),
+    listSharedBots(prisma, { userId: actor.userId }),
   );
-  const byOwner = new Map<string, typeof shared>();
-  for (const entry of shared)
-    byOwner.set(entry.owner.userId, [...(byOwner.get(entry.owner.userId) ?? []), entry]);
+  // Each owner's bots are read in the Space they live in, as the owner.
+  const byOwnerSpace = new Map<string, typeof shared>();
+  for (const entry of shared) {
+    const key = `${entry.owner.userId}:${entry.spaceId}`;
+    byOwnerSpace.set(key, [...(byOwnerSpace.get(key) ?? []), entry]);
+  }
   const bots: Bot[] = [];
-  for (const [ownerUserId, entries] of byOwner) {
-    const owner = { ...actor, userId: ownerUserId, email: entries[0]!.owner.email };
+  for (const entries of byOwnerSpace.values()) {
+    const first = entries[0]!;
+    const owner = {
+      ...actor,
+      userId: first.owner.userId,
+      email: first.owner.email,
+      spaceId: first.spaceId,
+    };
     const byId = new Map(entries.map((entry) => [entry.id, entry]));
     const [owned, chats] = await runAsTenant(owner, async () => {
       const listed = await repos.listBots(owner);
       return [
         listed,
         await memberThreadViews(prisma, {
-          spaceId: actor.spaceId,
+          spaceId: first.spaceId,
           userId: actor.userId,
           botIds: listed.filter((bot) => byId.has(bot.id)).map((bot) => bot.id),
         }),
@@ -175,6 +188,8 @@ export async function listBotsSharedWith(
               incomingCall: null,
             }
           : {}),
+        // Listed in the Space the person has open, so opening it stays there.
+        spaceId: actor.spaceId,
         pinned: false,
         sectionId: null,
         share: {

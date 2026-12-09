@@ -35,7 +35,10 @@ export function InvitePage() {
     try {
       const joined = await rpc.team.accept({ invitationId });
       await queryClient.invalidateQueries({ queryKey: organizationsQuery(userId).queryKey });
-      selectSpace(joined.defaultSpaceId);
+      const organizations = await queryClient.fetchQuery(organizationsQuery(userId));
+      // Someone given only bots stays in their own workspace, where those bots are listed.
+      if (!organizations.hiddenSpaceIds?.includes(joined.defaultSpaceId))
+        selectSpace(joined.defaultSpaceId);
       window.location.assign("/app");
     } catch (reason) {
       setError(errorText(reason));

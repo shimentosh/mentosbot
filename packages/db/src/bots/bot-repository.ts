@@ -174,12 +174,14 @@ export function createRepos(
   prisma: PrismaClient,
   capabilities: { phoneCallsEnabled?: boolean; phoneCallRingSeconds?: number } = {},
 ) {
+  // Sections are each person's own way of sorting their chats, never shown to anyone else.
   async function listBotSectionsForSpaces(
     spaceIds: string[],
+    userId: string,
   ): Promise<Array<BotSection & { spaceId: string }>> {
     if (spaceIds.length === 0) return [];
     const sections = await prisma.botSection.findMany({
-      where: { spaceId: { in: spaceIds } },
+      where: { spaceId: { in: spaceIds }, userId },
       orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     });
     return sections.map((section) => ({
@@ -311,7 +313,7 @@ export function createRepos(
 
   return {
     async listBotSections(actor: Actor): Promise<BotSection[]> {
-      return listBotSectionsForSpaces([actor.spaceId]);
+      return listBotSectionsForSpaces([actor.spaceId], actor.userId);
     },
 
     listBotSectionsForSpaces,
@@ -341,11 +343,11 @@ export function createRepos(
             });
         if (!target) throw new IsolationError();
 
-        // Sections belong to the space: a name another member already used is the same section.
+        // Sections are the person's own: a name they already used is the same section.
         await lockSpaceForContentCreation(tx, actor);
         const section =
           (await tx.botSection.findFirst({
-            where: { spaceId: actor.spaceId, name },
+            where: { spaceId: actor.spaceId, userId: actor.userId, name },
             orderBy: [{ position: "asc" }, { createdAt: "asc" }],
           })) ??
           (await tx.botSection.create({
@@ -356,7 +358,7 @@ export function createRepos(
               position:
                 ((
                   await tx.botSection.aggregate({
-                    where: { spaceId: actor.spaceId },
+                    where: { spaceId: actor.spaceId, userId: actor.userId },
                     _max: { position: true },
                   })
                 )._max.position ?? -1) + 1,
@@ -386,14 +388,20 @@ export function createRepos(
           where: {
             id: input.sectionId,
             spaceId: actor.spaceId,
+            userId: actor.userId,
           },
         });
         if (!existing) throw new IsolationError();
         if (existing.name === input.name) return existing;
-        // Serializes with section creation so two members cannot both end up with one name.
+        // Serializes with section creation so one name cannot end up on two of their sections.
         await lockSpaceForContentCreation(tx, actor);
         const taken = await tx.botSection.findFirst({
-          where: { spaceId: actor.spaceId, name: input.name, id: { not: existing.id } },
+          where: {
+            spaceId: actor.spaceId,
+            userId: actor.userId,
+            name: input.name,
+            id: { not: existing.id },
+          },
           select: { id: true },
         });
         if (taken) throw new BotSectionNameConflictError();
@@ -411,11 +419,11 @@ export function createRepos(
       } satisfies BotSection;
     },
 
-    /** Save the space's section order; the list must name every one of its sections. */
+    /** Save the person's section order; the list must name every one of their sections. */
     async reorderBotSections(actor: Actor, sectionIds: string[]): Promise<void> {
       await prisma.$transaction(async (tx) => {
         const sections = await tx.botSection.findMany({
-          where: { spaceId: actor.spaceId },
+          where: { spaceId: actor.spaceId, userId: actor.userId },
           select: { id: true },
         });
         const existing = new Set(sections.map((section) => section.id));
@@ -430,7 +438,7 @@ export function createRepos(
       });
     },
 
-    /** Delete one of the space's sections; its bots and groups stay, unsectioned (FK SetNull). */
+    /** Delete one of the person's sections; its bots and groups stay, unsectioned (FK SetNull). */
     async deleteBotSection(actor: Actor, input: { sectionId: string }) {
       return prisma.$transaction(async (tx) => {
         // The row lock blocks concurrent moves into this section until the delete commits.
@@ -439,6 +447,7 @@ export function createRepos(
           FROM bot_sections
           WHERE id = ${input.sectionId}
             AND "spaceId" = ${actor.spaceId}
+            AND "userId" = ${actor.userId}
           FOR UPDATE
         `;
         if (locked.length !== 1) throw new IsolationError();

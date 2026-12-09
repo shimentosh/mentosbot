@@ -32,7 +32,7 @@ describePostgres("the bell (PostgreSQL)", () => {
         select: { organizationId: true },
       })
     ).organizationId;
-    return { userId, spaceId, organizationId };
+    return { userId, spaceId, organizationId, here: { spaceId, name: "Personal" } };
   }
 
   async function botRun(owner: { userId: string; spaceId: string }, name: string, status: string) {
@@ -249,7 +249,11 @@ describePostgres("the bell (PostgreSQL)", () => {
     await record({ userId: ada.userId, spaceId: work.defaultSpaceId }, elsewhere, "completion");
 
     await expect(listInbox(system, ada)).resolves.toEqual({ needsYou: [], recent: [], unread: 0 });
-    const atWork = await listInbox(system, { userId: ada.userId, organizationId: work.id });
+    const atWork = await listInbox(system, {
+      userId: ada.userId,
+      organizationId: work.id,
+      here: { spaceId: work.defaultSpaceId, name: "Work" },
+    });
     expect(atWork.needsYou.map((entry) => entry.bot.name)).toEqual(["Work bot"]);
     expect(atWork.recent).toHaveLength(1);
 

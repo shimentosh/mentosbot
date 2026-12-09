@@ -105,12 +105,47 @@ export async function listMemberOrganizations(
       },
     }),
   ]);
+  const roleIn = (organization: (typeof organizations)[number]) =>
+    organizationRole(organization.members[0]?.role ?? "member");
+  // Someone on a team only to use bots shared with them stays in their own workspace, where those
+  // bots are listed: the team's workspace is left out unless they keep bots of their own there.
+  const ownsAnother = organizations.some((organization) => roleIn(organization) === "owner");
+  const memberOnly = organizations.filter((organization) => roleIn(organization) === "member");
+  const keepsBots = new Set(
+    ownsAnother && memberOnly.length
+      ? (
+          await prisma.bot.findMany({
+            where: {
+              userId: actor.userId,
+              archivedAt: null,
+              space: { organizationId: { in: memberOnly.map((organization) => organization.id) } },
+            },
+            select: { spaceId: true, space: { select: { organizationId: true } } },
+            distinct: ["spaceId"],
+          })
+        ).map((bot) => bot.space.organizationId)
+      : [],
+  );
+  const hidden = new Set(
+    ownsAnother
+      ? memberOnly
+          .filter((organization) => !keepsBots.has(organization.id))
+          .map((organization) => organization.id)
+      : [],
+  );
+  const shown = organizations.filter((organization) => !hidden.has(organization.id));
+  const landing =
+    shown.find((organization) => roleIn(organization) === "owner") ?? shown[0] ?? organizations[0]!;
+  const active = hidden.has(activeOrganizationId) ? landing.id : activeOrganizationId;
   return {
-    activeOrganizationId,
-    organizations: organizations.map((organization) => {
+    activeOrganizationId: active,
+    hiddenSpaceIds: memberships
+      .filter((membership) => hidden.has(membership.organizationId))
+      .map((membership) => membership.spaceId),
+    organizations: shown.map((organization) => {
       const defaultSpaceId = organization.spaces[0]!.id;
       const own = memberships.filter((membership) => membership.organizationId === organization.id);
-      const role = organizationRole(organization.members[0]?.role ?? "member");
+      const role = roleIn(organization);
       return {
         id: organization.id,
         name: organization.name,
@@ -128,7 +163,7 @@ export async function listMemberOrganizations(
         spaceIds: memberships
           .filter((membership) =>
             membership.member.role === GUEST_ROLE
-              ? organization.id === activeOrganizationId
+              ? organization.id === active
               : membership.organizationId === organization.id,
           )
           .map((membership) => membership.spaceId),

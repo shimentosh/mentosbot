@@ -108,19 +108,25 @@ describePostgres("deleteBotSection (PostgreSQL)", () => {
     expect(chatGroup.archivedAt).toBeNull();
   });
 
-  it("lets any member of the space delete a section another member made", async () => {
+  it("keeps another member's section out of reach", async () => {
     const system = asSystem(prisma);
     const neighborSection = await system.botSection.create({
       data: { spaceId: owner.spaceId, userId: neighborId, name: "Theirs" },
     });
+    const repos = createRepos(prisma);
 
-    await runAsTenant(owner, () =>
-      createRepos(prisma).deleteBotSection(actorFor(owner), { sectionId: neighborSection.id }),
-    );
-    expect(await system.botSection.findUnique({ where: { id: neighborSection.id } })).toBeNull();
+    expect(await runAsTenant(owner, () => repos.listBotSections(actorFor(owner)))).toEqual([]);
+    await expect(
+      runAsTenant(owner, () =>
+        repos.deleteBotSection(actorFor(owner), { sectionId: neighborSection.id }),
+      ),
+    ).rejects.toBeInstanceOf(IsolationError);
+    expect(
+      await system.botSection.findUnique({ where: { id: neighborSection.id } }),
+    ).not.toBeNull();
   });
 
-  it("files into another member's same-named section instead of making a second one", async () => {
+  it("files into the person's own section even when another member has one of that name", async () => {
     const repos = createRepos(prisma);
     const system = asSystem(prisma);
     const actor = actorFor(owner);
@@ -134,12 +140,9 @@ describePostgres("deleteBotSection (PostgreSQL)", () => {
       return { bot, section };
     });
 
-    expect(section.id).toBe(theirs.id);
-    expect(await system.botSection.count({ where: { spaceId: owner.spaceId, name: "Work" } })).toBe(
-      1,
-    );
+    expect(section.id).not.toBe(theirs.id);
     expect((await system.bot.findUniqueOrThrow({ where: { id: bot.id } })).sectionId).toBe(
-      theirs.id,
+      section.id,
     );
 
     const mine = await runAsTenant(owner, async () => {

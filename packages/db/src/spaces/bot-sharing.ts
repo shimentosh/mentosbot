@@ -22,14 +22,20 @@ const satisfies = (level: string, need: BotAccessLevel | "view") =>
   need === "view" || need === "chat" || level === "manage";
 
 /**
- * Whether a teammate may use someone else's bot for a request, and as whom it then runs: the
- * bot's owner, so it keeps the owner's apps, memory and credentials. Both people must still be in
- * the Space, and the bot not archived.
+ * Whether a teammate may use someone else's bot for a request, and as whom and where it then runs:
+ * the bot's owner in the bot's Space, so it keeps the owner's apps, memory and credentials whichever
+ * of their own Spaces the teammate has open. Both people must still be in the bot's Space, and the
+ * bot not archived.
  */
 export async function sharedBotOwner(
   prisma: Db,
-  input: { userId: string; spaceId: string; botId: string; need: BotAccessLevel | "view" },
-): Promise<{ ownerUserId: string; ownerEmail: string; level: BotAccessLevel } | null> {
+  input: { userId: string; botId: string; need: BotAccessLevel | "view" },
+): Promise<{
+  ownerUserId: string;
+  ownerEmail: string;
+  spaceId: string;
+  level: BotAccessLevel;
+} | null> {
   const access = await prisma.botAccess.findUnique({
     where: { botId_userId: { botId: input.botId, userId: input.userId } },
     select: {
@@ -54,7 +60,7 @@ export async function sharedBotOwner(
   });
   if (!access || !satisfies(access.level, input.need)) return null;
   const { bot } = access;
-  if (bot.spaceId !== input.spaceId || bot.archivedAt || bot.space.deletingAt) return null;
+  if (bot.archivedAt || bot.space.deletingAt) return null;
   if (bot.userId === input.userId || bot.space.memberships.length === 0) return null;
   const ownerStillIn = await prisma.spaceMember.count({
     where: { spaceId: bot.spaceId, userId: bot.userId },
@@ -65,7 +71,12 @@ export async function sharedBotOwner(
     select: { email: true },
   });
   if (!owner) return null;
-  return { ownerUserId: bot.userId, ownerEmail: owner.email, level: accessLevel(access.level) };
+  return {
+    ownerUserId: bot.userId,
+    ownerEmail: owner.email,
+    spaceId: bot.spaceId,
+    level: accessLevel(access.level),
+  };
 }
 
 /**
@@ -84,7 +95,7 @@ async function shareableBot(prisma: Db, input: { userId: string; botId: string }
   });
   if (!bot) throw new IsolationError();
   if (bot.userId === input.userId) return bot;
-  const managed = await sharedBotOwner(prisma, { ...input, spaceId: bot.spaceId, need: "manage" });
+  const managed = await sharedBotOwner(prisma, { ...input, need: "manage" });
   if (!managed) throw new IsolationError();
   return bot;
 }
@@ -281,7 +292,6 @@ export async function applyInvitationBots(
       bot.userId === input.inviterId ||
       (await sharedBotOwner(tx, {
         userId: input.inviterId,
-        spaceId: bot.spaceId,
         botId: grant.botId,
         need: "manage",
       })) !== null;
@@ -301,18 +311,14 @@ export async function applyInvitationBots(
   return applied;
 }
 
-/** Bots others share with this person in a Space, for their sidebar. */
-export async function listSharedBots(
-  prisma: PrismaClient,
-  input: { userId: string; spaceId: string },
-) {
+/** Bots others share with this person, in any Space of theirs they still belong to. */
+export async function listSharedBots(prisma: PrismaClient, input: { userId: string }) {
   const rows = await prisma.botAccess.findMany({
     where: {
       userId: input.userId,
       bot: {
-        spaceId: input.spaceId,
         archivedAt: null,
-        space: { memberships: { some: { userId: input.userId } } },
+        space: { deletingAt: null, memberships: { some: { userId: input.userId } } },
       },
     },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -325,6 +331,7 @@ export async function listSharedBots(
           color: true,
           avatarSet: true,
           userId: true,
+          spaceId: true,
         },
       },
     },
@@ -344,6 +351,7 @@ export async function listSharedBots(
         name: row.bot.name,
         color: row.bot.color,
         avatarSet: row.bot.avatarSet,
+        spaceId: row.bot.spaceId,
         owner: { userId: owner.id, name: owner.name, email: owner.email },
         level: accessLevel(row.level),
       },
