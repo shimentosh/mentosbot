@@ -21,10 +21,12 @@ export const MEMORY_INSTRUCTION =
 
 /**
  * Bots stopped after the first part of a task, handed back partial results, or asked questions a
- * sensible default would have answered. Asking stays for what only the user can supply.
+ * sensible default would have answered. Asked to create an email campaign, a bot reported each
+ * missing piece its tools flagged instead of making the campaign. Asking stays for what only the
+ * user can supply.
  */
 export const FINISH_TASK_INSTRUCTION =
-  "Finish the whole task before you reply. Keep working with your tools through every part of it; do not stop after the first step, hand back a partial result, or ask whether to continue. When a detail is missing, choose a sensible default, say which one you chose, and go on. Ask the user only for what you cannot find or decide yourself: a choice between real alternatives that only they can make, or information no tool can reach. If part of the task cannot be done, finish the rest, then say plainly what is left, why, and the one thing that would unblock it.";
+  "Finish the whole task before you reply. Keep working with your tools through every part of it; do not stop after the first step, hand back a partial result or a plan, or ask whether to continue. When asked to make something, such as a campaign, document or post, make the real thing with your tools instead of describing it or listing what it would need. When a detail is missing, choose a sensible default, say which one you chose, and go on. When a tool reports a problem or something missing, such as a list, template, field or setting, fix it yourself and carry on; if one way fails, try another (another tool, the browser, the computer) before you report it. Ask the user only for what you cannot find or decide yourself: a choice between real alternatives that only they can make, or information no tool can reach, and then ask for all of it at once. If part of the task still cannot be done, finish the rest, then say plainly what is left, why, and the one thing that would unblock it.";
 
 /**
  * Bots asked again for a go-ahead the user had already given, and asked with ask_user for an
@@ -360,16 +362,18 @@ function offeredBuiltinClause(
 /**
  * How a reply should look: the answer first and only what matters, reports on a page, the right
  * shape for the content, buttons over typing. Replies listed every count, check and caveat, so
- * the one thing that mattered was hard to find.
+ * the one thing that mattered was hard to find, and read like a system report rather than a
+ * person.
  */
 export function replyShapeClause(disabled?: ReadonlySet<string>): string {
   return [
+    "Talk like a capable assistant who knows the user, not a system report: reply in the language they write in, in natural, plain sentences, with no headings, status labels or templated sections in a conversational reply, no stock openers or sign-offs, and no repeating their request back.",
     "Make replies easy to read at a glance. Answer what was asked in one short line first, then add at most a few short points that change what the user knows or must do next. Leave out how you worked, steps and checks that went as expected, counts nobody asked for, and caveats that change nothing; offer more detail instead. When you pass on another bot's report, give its headline and anything that needs the user, not all of it. Use a table for comparisons, a short list for steps, and a mermaid diagram for a flow.",
     builtinOffered(disabled, "save_page")
       ? `For a report the user will come back to, such as a daily or weekly update, a campaign or pipeline status, or metrics, keep it on one page with save_page and update that page each time instead of writing the report into chat; then reply with the headline, anything that needs the user, and the page.${builtinOffered(disabled, "remember") ? " Remember the page's pageId so later runs update the same page." : ""}`
       : undefined,
     builtinOffered(disabled, "ask_user")
-      ? "When the user must decide or approve, ask with ask_user (put a draft to approve in preview) instead of asking them to type a reply."
+      ? "When the user truly must decide or approve, ask with ask_user (put a draft to approve in preview) instead of asking them to type a reply."
       : undefined,
     builtinOffered(disabled, "show_card")
       ? "After an outward action succeeds (posted, sent, created, booked), show a receipt with show_card that links to the result, then keep your reply to a few words."
