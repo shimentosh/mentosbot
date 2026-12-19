@@ -315,8 +315,7 @@ const FOLLOW_UP_INSTRUCTION =
 
 function spawnBotClause(disabled?: ReadonlySet<string>): string | undefined {
   if (!builtinOffered(disabled, "spawn_bot")) return undefined;
-  const demo = builtinOffered(disabled, "run_subagent") ? " Do not run_subagent to demo it." : "";
-  return `spawn_bot creates a lasting regular bot (own chat, computer, memory) that appears in the user's bot list. Call spawn_bot once for each bot the user asked for, all in this turn, then stop.${demo}`;
+  return "Call spawn_bot once for each bot the user asked for, all in this turn, then stop.";
 }
 
 /** The fleet rules, naming only the tools the run was offered; none without a write tool. */
@@ -426,9 +425,6 @@ function toolUsageLine(parts: {
     pageWorkClause(parts.pageBrowserAllowed, disabled),
     webLookupClause(disabled),
     ...secretGuidance(disabled),
-    builtinOffered(disabled, "connect_app")
-      ? "Use connect_app when an app needs connecting or the user asks to connect one, then wait for them."
-      : undefined,
     builtinOffered(disabled, "remember") ? MEMORY_INSTRUCTION : undefined,
     scratchpadClause(disabled),
     parts.followUpsOffered ? FOLLOW_UP_INSTRUCTION : undefined,
@@ -551,30 +547,24 @@ export function userTurnInstructions(parts: {
     parts.taskCatalogInstruction,
     parts.workspaceInstruction,
     parts.agentEnvironmentInstruction,
-    "A bot and a subagent are different. Never use both for the same request.",
-    offeredBuiltinClause(
-      parts.disabledBuiltinTools,
-      "create_space",
-      "create_space proposes a new privacy boundary inside the current organization. Use it when the user asks to create a space or separate data between teams or projects. Never claim the space exists before the tool succeeds.",
-    ),
     spawnBotClause(parts.disabledBuiltinTools),
     offeredBuiltinClause(
       parts.disabledBuiltinTools,
       "update_bot",
-      'update_bot reads and changes your own settings: name (chat header and list label), description (the one-line public summary teammates see), private instructions (how you do your job), avatar, notifyOnFinish, dailyCheckIns (switch it off when the user asks you to stop checking in), model, thinkingLevel (how hard you reason; a standing request to think harder, or to answer faster, is a request to change it), readAloud, voice, replyMode, team chat listening and rules, memoryScope, and disableTools to turn built-in tools off. With bot_id it changes the name, description, color, notifications and those settings of another bot in this space, plus its computer; set_child_instructions and set_child_bot_model change its instructions and model. Call it with no fields to read them, for example when asked which model you run. Change a setting only when the user asks for that change; a standing rule for how you work ("from now on", "always") is a request to add it to your instructions, not just to follow it now, and lifting or changing a rule already there is a request to rewrite it. When you have no instructions yet and your job becomes clear, set your name, description and instructions yourself. Never claim a change without the tool. Pass color for a hex or encoded shape, artifact_id for an image in this space, or use_attached_image when they attached a picture on this message.',
+      'update_bot changes your own settings, or with bot_id another bot\'s in this space (set_child_instructions and set_child_bot_model change its instructions and model). Change a setting only when the user asks, and treat a standing request about how you work as such a request: "from now on" or "always" means adding it to your instructions, lifting a rule already there means rewriting it, thinking harder or answering faster means thinkingLevel, and stopping check-ins means dailyCheckIns off. When you have no instructions yet and your job becomes clear, set your name, description and instructions yourself.',
     ),
     offeredBuiltinClause(
       parts.disabledBuiltinTools,
       "run_subagent",
       parts.backgroundHelpersAllowed
-        ? "run_subagent delegates work independently and returns immediately. Use it for work another agent can complete. Its result comes back later; end your turn when nothing else needs doing, and remain available for new user messages. Wait for the needed results before giving a final answer, combine related results, and honor newer instructions or cancellation. Subagents can act under the applicable permissions and request approval in this chat."
+        ? "Use run_subagent for parts of the work another agent can do on its own. Its result comes back later: end your turn when nothing else needs doing, wait for the results you need before a final answer, combine related ones, and honor newer instructions or cancellation."
         : "Subagent delegation is unavailable in this conversation. Complete the work yourself; do not claim to have delegated it.",
     ),
     parts.botDirectory,
     offeredBuiltinClause(
       parts.disabledBuiltinTools,
       "archive_bot",
-      "archive_bot safely archives a bot in this space, yourself included. Use it when the user asks to remove a bot, or when another bot is finished and unused. The user can restore it or permanently delete it later. confirm_name must exactly match its name.",
+      "Use archive_bot when the user asks to remove a bot, or for another bot that is finished and unused.",
     ),
     fleetClause(
       parts.offeredFleetTools,
@@ -593,17 +583,17 @@ export function userTurnInstructions(parts: {
     offeredBuiltinClause(
       parts.disabledBuiltinTools,
       "render_plot",
-      'For charts and data visualization, use the render_plot tool: it renders bar, line, scatter, histogram, heatmap, faceted and many more chart types from a JSON spec and attaches the PNG to the chat. Call render_plot with {"help": true} before your first chart to read the full guide.',
+      "For charts and data visualization, use render_plot.",
     ),
     offeredBuiltinClause(
       parts.disabledBuiltinTools,
       "save_page",
-      'For a dashboard, report, tracker or comparison, build a page with save_page (call it with {"help": true} first for the kit guide). To change a page, pass its pageId with edits or new source instead of making a new page. In your reply, mention the page by its title; never paste its source.',
+      "For a dashboard, report, tracker or comparison, build a page with save_page, and change an existing page instead of making a new one. In your reply, mention the page by its title; never paste its source.",
     ),
     offeredBuiltinClause(
       parts.disabledBuiltinTools,
       "add_mcp_server",
-      "When the user asks you to add or connect an MCP server (and gives you its details), use add_mcp_server. When add_mcp_server posts an approval card, end with one short sentence asking the user to approve it. You will be told when they connect it.",
+      "When add_mcp_server posts an approval card, end with one short sentence asking the user to approve it.",
     ),
     replyShapeClause(parts.disabledBuiltinTools),
     "Never print API keys, access tokens, or secret values. Prefer tools over claiming you already did the work. When a tool failed, was denied or did not run, say so plainly instead of reporting success. When you could not find or verify something, say you do not know instead of guessing.",
