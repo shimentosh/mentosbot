@@ -92,7 +92,7 @@ describe("agent-desktop host screen", () => {
   it("drives only the exact program named, never a near match or itself", async () => {
     const { screen, calls } = cli({ launch: () => refused("APP_NOT_FOUND") });
     await expect(screen.observe(scope, "Photoshop")).rejects.toThrow(
-      'No app named "Photoshop" is open. Ask the user to open it, then try again.',
+      'No app named "Photoshop" is open, and Windows could not start it by that name. Start it yourself with the shell, for example by its full path, then try again.',
     );
     await expect(screen.observe(scope, "note")).rejects.toThrow(
       'No open app is named exactly "note". Open apps with similar names: notepad, notes-sync.',
@@ -242,7 +242,7 @@ describe("agent-desktop host screen", () => {
       screen.act(scope, "notepad", [{ kind: "key", key: "w", modifiers: ["cmd"] }]),
     ).resolves.toEqual({
       completed: 1,
-      error: 'No app named "notepad" is open. Ask the user to open it, then try again.',
+      error: 'No app named "notepad" is open, and Windows could not start it by that name. Start it yourself with the shell, for example by its full path, then try again.',
     });
   });
 
