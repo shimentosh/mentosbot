@@ -491,6 +491,22 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["computer/screenUrl", { botId: "missing-bot" }],
       ["computer/preview", { botId: "missing-bot" }],
       ["computer/heartbeat", { botId: "missing-bot" }],
+      ["computer/accessKeys/list", { botId: "missing-bot" }],
+      ["computer/accessKeys/create", { botId: "missing-bot", name: "Key" }],
+      ["computer/accessKeys/remove", { botId: "missing-bot", keyId: "missing-key" }],
+      [
+        "computer/accessKeys/request",
+        { clientId: "client", redirectUri: "http://127.0.0.1:1/callback" },
+      ],
+      [
+        "computer/accessKeys/approve",
+        {
+          clientId: "client",
+          redirectUri: "http://127.0.0.1:1/callback",
+          botId: "missing-bot",
+          codeChallenge: "a".repeat(43),
+        },
+      ],
       ["computer/recover"],
       ["computer/reset"],
       ["computer/update"],

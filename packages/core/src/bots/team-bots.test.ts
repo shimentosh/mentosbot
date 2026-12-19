@@ -11,6 +11,7 @@ const bot = (id: string, userId: string, archived = false): TeamBot => ({
   status: "idle",
   lastActivityAt: new Date().toISOString(),
   archived,
+  memberUserId: null,
 });
 
 describe("team bots", () => {
