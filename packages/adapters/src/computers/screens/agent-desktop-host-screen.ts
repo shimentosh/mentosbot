@@ -189,7 +189,7 @@ export function createAgentDesktopHostScreen(options: AgentDesktopHostScreenOpti
     return new HostScreenError(
       near.length
         ? `No open app is named exactly "${query}". Open apps with similar names: ${near.join(", ")}.`
-        : `No app named "${query}" is open. Ask the user to open it, then try again.`,
+        : `No app named "${query}" is open, and Windows could not start it by that name. Start it yourself with the shell, for example by its full path, then try again.`,
     );
   }
 

@@ -169,7 +169,7 @@ export function createCuaHostScreen(options: CuaHostScreenOptions): HostScreen {
     throw new HostScreenError(
       near.length
         ? `No app is named exactly "${query}". Installed apps with similar names: ${near.join(", ")}.`
-        : `No app named "${query}" is installed. Ask the user for the app's exact name.`,
+        : `No app named "${query}" is installed. Find its exact name yourself, for example by listing /Applications with the shell, then try again.`,
     );
   }
 
