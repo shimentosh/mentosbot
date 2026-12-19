@@ -134,6 +134,7 @@ import {
 } from "./windows/app-window.js";
 import { DEEP_LINK_SCHEME } from "./windows/deep-link.js";
 import { registerDeepLinkHandlers } from "./windows/second-instance.js";
+import { installTray } from "./windows/tray.js";
 import { registerWindowControls } from "./windows/window-controls.js";
 import { isMcpOAuthServerId, mcpOAuthPartition } from "./windows/window-open.js";
 
@@ -823,6 +824,8 @@ app.whenReady().then(async () => {
   const icon = developmentIcon();
   if (process.platform === "darwin" && icon) app.dock?.setIcon(icon);
   installApplicationMenu();
+  if (process.platform === "win32" && deepLinks)
+    void bestEffort("show the tray icon", installTray(deepLinks.reveal, icon));
   const browserAuth = createBrowserAuthHandlers((target) => shell.openExternal(target));
   app.on("before-quit", browserAuth.cancelAll);
   handleIpc("desktop.oauth.open", browserAuth.open);
