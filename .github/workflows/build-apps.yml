@@ -1,17 +1,10 @@
 name: build-apps
 
-# Internal builds for the team: the Windows and macOS desktop apps, neither store-signed. A push to
-# main that changes the desktop app or this workflow builds it and releases it under the next
-# `app-v*` tag; pushing
-# an `app-v*` tag by hand does the same under that tag. Run it from the Actions tab to get the
-# files as run artifacts only. Shared packages are left out of the paths on purpose: the app loads
-# its screens from the server, and macOS minutes are costly on a private repository.
+# Internal builds for the team: the Windows and macOS desktop apps, neither store-signed. It runs
+# only when started by hand from the Actions tab: run on main, it releases the build under the next
+# `app-v*` tag; run on another branch, the files are kept as run artifacts only.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ["apps/desktop/**", ".github/workflows/build-apps.yml"]
-    tags: ["app-v*"]
 
 permissions:
   contents: read
