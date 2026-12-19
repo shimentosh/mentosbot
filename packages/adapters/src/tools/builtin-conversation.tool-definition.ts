@@ -129,7 +129,7 @@ export const conversationTools: ConnectorTool[] = [
   {
     name: "ask_user",
     description:
-      'Ask the user one short question with tappable options, then wait. Only for a choice or fact you cannot settle yourself, never to confirm what they already asked for. To approve what you will post, send or publish, put its exact text in preview, one ask each, with options like "Post now" and "Not now"; never ask them to reply "Approved". limits: each place\'s cap, e.g. [{label:"X",max:280}]. images: its pictures\' artifact ids. Use edited answer text exactly. detail: other content they decide about, such as a plan. multiple: pick several (up to six); other: type their own.',
+      'Ask the user one short question with tappable options, then wait. To approve what you will post, send or publish, put its exact text in preview, one ask each, with options like "Post now" and "Not now"; never ask them to reply "Approved". limits: each place\'s cap, e.g. [{label:"X",max:280}]. images: its pictures\' artifact ids. Use edited answer text exactly. detail: other content they decide about, such as a plan. multiple: pick several (up to six); other: type their own.',
     inputSchema: {
       type: "object",
       properties: {
