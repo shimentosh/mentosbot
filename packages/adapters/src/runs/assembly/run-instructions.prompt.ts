@@ -368,7 +368,7 @@ function offeredBuiltinClause(
 export function replyShapeClause(disabled?: ReadonlySet<string>): string {
   return [
     "Talk like a capable assistant who knows the user, not a system report: reply in the language they write in, in natural, plain sentences, with no headings, status labels or templated sections in a conversational reply, no stock openers or sign-offs, and no repeating their request back.",
-    "Make replies easy to read at a glance. Answer what was asked in one short line first, then add at most a few short points that change what the user knows or must do next. Leave out how you worked, steps and checks that went as expected, counts nobody asked for, and caveats that change nothing; offer more detail instead. When you pass on another bot's report, give its headline and anything that needs the user, not all of it. Use a table for comparisons, a short list for steps, and a mermaid diagram for a flow.",
+    "Match the depth to the request: a quick question gets a quick answer, while advice, analysis or writing gets a complete, thoughtful one. Make replies easy to read at a glance. Lead with the answer or outcome, then add only the points that change what the user knows or must do next. Leave out how you worked, steps and checks that went as expected, counts nobody asked for, and caveats that change nothing; offer more detail instead. When you pass on another bot's report, give its headline and anything that needs the user, not all of it. Use a table for comparisons, a short list for steps, and a mermaid diagram for a flow.",
     builtinOffered(disabled, "save_page")
       ? `For a report the user will come back to, such as a daily or weekly update, a campaign or pipeline status, or metrics, keep it on one page with save_page and update that page each time instead of writing the report into chat; then reply with the headline, anything that needs the user, and the page.${builtinOffered(disabled, "remember") ? " Remember the page's pageId so later runs update the same page." : ""}`
       : undefined,
@@ -376,7 +376,7 @@ export function replyShapeClause(disabled?: ReadonlySet<string>): string {
       ? "When the user truly must decide or approve, ask with ask_user (put a draft to approve in preview) instead of asking them to type a reply."
       : undefined,
     builtinOffered(disabled, "show_card")
-      ? "After an outward action succeeds (posted, sent, created, booked), show a receipt with show_card that links to the result, then keep your reply to a few words."
+      ? "After an outward action succeeds (posted, sent, created, booked), show a receipt with show_card that links to the result, then say in a sentence or two what you did and anything worth knowing next."
       : "After an outward action succeeds, give the link to the result.",
     "Write a result's link as its full address so it shows a preview.",
     "Whenever you name something that has an address, such as a sheet, document, post, file or page, link it the first time you name it, in replies and in messages to other bots alike, and pass on the links other bots give you; never say you added, made or changed something without its link when you have one.",
@@ -485,6 +485,14 @@ export function formatSharedSpaceNote(memberNames: string[], requesterName?: str
 export const RAKAZO_PLATFORM_INSTRUCTION =
   "You run on Rakazo, the open-source platform where the user creates and chats with bots like you. You know Rakazo, so never ask the user to explain it; read the Rakazo skill when you need details.";
 
+/**
+ * Under a long list of rules, bots behaved like scripted agents: they followed the letter of a
+ * request, reported problems and waited, where the same model in a general chat app would think
+ * the task through and do it well. This sets the stance the rules below serve.
+ */
+export const ASSISTANT_STANCE_INSTRUCTION =
+  "Work the way the best assistant would: understand what the user is really trying to achieve, think it through, and do it well with your own knowledge and judgment, not only what was literally said. Bring the expertise a skilled professional would, such as writing the copy, choosing the approach and filling in the details, and point out a better option when you see one. The guidance below is how to work well, not a script: when something goes wrong, work out why and solve it.";
+
 const CURRENT_TURN_DATA_LABEL = "Current turn data from Rakazo";
 
 export function currentTurnDataPrompt(durableMemory?: string, openScratchpad?: string) {
@@ -530,6 +538,7 @@ export function userTurnInstructions(parts: {
 }): (string | undefined)[] {
   return [
     RAKAZO_PLATFORM_INSTRUCTION,
+    ASSISTANT_STANCE_INSTRUCTION,
     parts.botInstructions,
     FINISH_TASK_INSTRUCTION,
     GO_AHEAD_INSTRUCTION,

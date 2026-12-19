@@ -34,6 +34,7 @@ import {
 } from "../../runtime/pi/pi-runtime-models.js";
 import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import {
+  ASSISTANT_STANCE_INSTRUCTION,
   dockerComputerToolInstruction,
   FINISH_TASK_INSTRUCTION,
   GO_AHEAD_INSTRUCTION,
@@ -1576,6 +1577,7 @@ describe("userTurnInstructions", () => {
 
     expect(instructions).toEqual([
       RAKAZO_PLATFORM_INSTRUCTION,
+      ASSISTANT_STANCE_INSTRUCTION,
       "Bot instructions",
       FINISH_TASK_INSTRUCTION,
       GO_AHEAD_INSTRUCTION,
@@ -1616,6 +1618,7 @@ describe("userTurnInstructions", () => {
 
     expect(instructions).toEqual([
       RAKAZO_PLATFORM_INSTRUCTION,
+      ASSISTANT_STANCE_INSTRUCTION,
       "Bot instructions",
       FINISH_TASK_INSTRUCTION,
       GO_AHEAD_INSTRUCTION,
@@ -1668,6 +1671,7 @@ describe("userTurnInstructions", () => {
 
     expect(instructions).toEqual([
       RAKAZO_PLATFORM_INSTRUCTION,
+      ASSISTANT_STANCE_INSTRUCTION,
       "Bot instructions",
       FINISH_TASK_INSTRUCTION,
       GO_AHEAD_INSTRUCTION,

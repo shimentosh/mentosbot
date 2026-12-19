@@ -4,6 +4,7 @@ import type { ConnectorTool } from "@rakazo/adapter-kit";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import {
+  ASSISTANT_STANCE_INSTRUCTION,
   currentTurnDataPrompt,
   RAKAZO_PLATFORM_INSTRUCTION,
   userTurnInstructions,
@@ -350,7 +351,7 @@ describe("Pi outgoing provider prefixes", () => {
         expect(request.messages[0]?.role).toBe("system");
         expect(
           String(request.messages[0]?.content).startsWith(
-            `${RAKAZO_PLATFORM_INSTRUCTION}\n\nStable guidance.\nStable constraints.`,
+            `${RAKAZO_PLATFORM_INSTRUCTION}\n\n${ASSISTANT_STANCE_INSTRUCTION}\n\nStable guidance.\nStable constraints.`,
           ),
         ).toBe(true);
       }
