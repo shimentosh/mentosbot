@@ -373,12 +373,19 @@ export function createWindow(url: string, partition: string | null) {
     popup.webContents.on("will-redirect", (details) => capture(details));
     popup.webContents.on("will-navigate", (details) => capture(details));
   });
+  // Signing out of Windows closes the window for good instead of hiding it in the tray.
+  win.on("query-session-end", () => {
+    desktop.quitting = true;
+  });
   win.on("close", (event) => {
-    if (
-      process.platform === "darwin" &&
-      !desktop.quitting &&
-      process.env.RAKAZO_DISABLE_WARM_WINDOW !== "1"
-    ) {
+    if (desktop.quitting || process.env.RAKAZO_DISABLE_WARM_WINDOW === "1") return;
+    // On Windows the app keeps running in the tray; its menu is how it quits.
+    if (process.platform === "win32") {
+      event.preventDefault();
+      win.hide();
+      return;
+    }
+    if (process.platform === "darwin") {
       event.preventDefault();
       win.hide();
       clearTimeout(desktop.warmWindowTimer);

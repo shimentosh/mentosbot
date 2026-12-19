@@ -65,12 +65,16 @@ export function registerDeepLinkHandlers(
     event.preventDefault();
     receive(link);
   });
+  /** Brings the app back from the Dock or the tray, opening it again if no window is left. */
+  function reveal() {
+    if (!desktop.quitting && !revealWindow() && !isOpening()) reopen();
+  }
+
   return {
     applyPending,
+    reveal,
     registerActivate() {
-      app.on("activate", () => {
-        if (!desktop.quitting && !revealWindow() && !isOpening()) reopen();
-      });
+      app.on("activate", reveal);
     },
     finishStartup() {
       startupReady = true;
